@@ -1,5 +1,5 @@
 import re
-from tools import CalculatorTool, WeatherTool, StringTool  # Import StringTool from tools.py
+from tools import CalculatorTool, WeatherTool, StringTool, UnitConversionTool, JokeTool, PalindromeTool  # Import StringTool from tools.py
 # Make sure to import StringTool as well
 
 
@@ -48,11 +48,10 @@ class WeatherAgent:
         return "Please specify a city for the weather."
     return None
 
-# StringAgent from your original PDF requirements
+
 class StringAgent:
     def __init__(self):
         self.tool = StringTool()
-
     def perform_task(self, query):
         if "reverse" in query.lower():
             # Find a word enclosed in single or double quotes
@@ -68,10 +67,29 @@ class StringAgent:
                 return self.tool.reverse(text_to_reverse)
                 
         elif "uppercase" in query.lower():
-            text_to_uppercase = query.lower().split("uppercase ")[-1].strip()
-            return self.tool.uppercase(text_to_uppercase)
+            # Extract text in quotes after 'uppercase'
+            match = re.search(r'uppercase(?:\s+of)?\s+["\'](.*?)["\']', query, re.IGNORECASE)
+            if match:
+                text_to_uppercase = match.group(1)
+                return self.tool.uppercase(text_to_uppercase)
+            # If no quotes, get the last word after 'uppercase'
+            match = re.search(r'uppercase(?:\s+of)?\s+(\w+)', query, re.IGNORECASE)
+            if match:
+                text_to_uppercase = match.group(1)
+                return self.tool.uppercase(text_to_uppercase)
+        
+        elif "lowercase" in query.lower():
+            text_to_lowercase = query.lower().split("lowercase ")[-1].strip()
+            return self.tool.lowercase(text_to_lowercase)
+        
+        elif "countvowels" in query.lower():
+            text_for_vowel_count = query.lower().split("countvowels ")[-1].strip()
+            return str(self.tool.count_vowels(text_for_vowel_count))
+        
 
         return None
+
+    
 
 # Master Agent (Coordinator)
 class MasterAgent:
@@ -79,7 +97,11 @@ class MasterAgent:
     self.agents = [
       CalculatorAgent(),
       WeatherAgent(weather_api_key),
-      StringAgent()
+      StringAgent(),
+      PalindromeAgent(),
+      JokeAgent(),
+      UnitConversionAgent()
+
     ]
     
   def perform_task(self, request):
@@ -88,3 +110,76 @@ class MasterAgent:
       if result is not None:
         return result
     return "No agent could handle this request."
+
+
+class JokeAgent:
+    def __init__(self):
+        self.tool = JokeTool()
+    
+    def perform_task(self, request):
+        if "joke" in request.lower():
+            return self.tool.get_joke()
+        return None
+    
+
+
+
+class PalindromeAgent:
+    def __init__(self):
+        self.tool = PalindromeTool()
+
+    def perform_task(self, request):
+        req = request.lower()
+        # Look for patterns like "madam is palindrome", "is madam a palindrome", "palindrome madam"
+        match = re.search(r"(?:is\s+)?([a-zA-Z0-9]+)\s+(?:a\s+)?palindrome", req)
+        if not match:
+            # Try "palindrome check madam"
+            match = re.search(r"palindrome\s+check\s+([a-zA-Z0-9]+)", req)
+        if match:
+            word_to_check = match.group(1)
+            if not word_to_check:
+                return "Please provide a word to check."
+            is_it = self.tool.is_palindrome(word_to_check)
+            if is_it:
+                return f"Yes, '{word_to_check}' is a palindrome."
+            else:
+                return f"No, '{word_to_check}' is not a palindrome."
+        return None
+
+class UnitConversionAgent:
+    def __init__(self):
+        self.tool = UnitConversionTool()
+
+    def perform_task(self, request):
+        lower_request = request.lower()
+
+        # Celsius to Fahrenheit (support "100 degree celsius in fahrenheit" and similar)
+        match = re.search(r'(\d+)\s*(degree\s*)?celsius\s*(in|to)\s*fahrenheit', lower_request)
+        if match:
+            value = int(match.group(1))
+            result = self.tool.convert_celsius_to_fahrenheit(value)
+            return f"{value} Celsius is {result:.2f} Fahrenheit."
+
+        # km to miles
+        match = re.search(r'(\d+)\s*km\s*(in|to)\s*miles', lower_request)
+        if match:
+            value = int(match.group(1))
+            result = self.tool.convert_km_to_miles(value)
+            return f"{value} km is {result:.2f} miles."
+
+        # kg to g
+        match = re.search(r'(\d+)\s*kg\s*(in|to)\s*g', lower_request)
+        if match:
+            value = int(match.group(1))
+            result = value * 1000
+            return f"{value} kg is {result} g."
+
+        # g to kg
+        match = re.search(r'(\d+)\s*g\s*(in|to)\s*kg', lower_request)
+        if match:
+            value = int(match.group(1))
+            result = value / 1000
+            return f"{value} g is {result:.3f} kg."
+
+        return None
+
