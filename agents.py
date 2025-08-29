@@ -82,11 +82,15 @@ class StringAgent:
             text_to_lowercase = query.lower().split("lowercase ")[-1].strip()
             return self.tool.lowercase(text_to_lowercase)
         
-        elif "countvowels" in query.lower():
-            text_for_vowel_count = query.lower().split("countvowels ")[-1].strip()
-            return str(self.tool.count_vowels(text_for_vowel_count))
-        
-
+        elif "count vowels" in query.lower():
+            words = query.lower().split()
+            # Assuming the word to count is the last one in the query
+            if len(words) > 2:
+                text_to_count = words[-1]
+                vowel_count = self.tool.count_vowels(text_to_count)
+                return str(vowel_count)
+            else:
+                return "Please provide a word to count vowels."
         return None
 
     
